@@ -1,0 +1,652 @@
+﻿
+@using System.Text.Encodings.Web
+@model TrainingManagement.Dto.TrainingEmployeeDto
+@{
+    var sortOrder = ViewBag.SortOrder as string ?? "";
+    var searchTerm = ViewBag.SearchTerm as string ?? "";
+    var isEdit = Model != null && Model.TrainingId > 0;
+}
+
+
+<div class="container mt-4">
+
+    <!-- Top Right Buttons -->
+    <div class="d-flex justify-content-end mb-3 gap-2">
+        <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addTrainingModal">Add Training</button>
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addOrgModal">Add Organization</button>
+        <button class="btn btn-info" data-bs-toggle="modal" data-bs-target="#addEmpModal">Add Employee</button>
+    </div>
+
+    <!-- Heading -->
+    <h3 class="mb-4">Training List</h3>
+
+    <!-- Search and Sort Form -->
+    <form method="get" asp-action="GetEmployeesByOrganization" class="row mb-4" id="searchSortForm">
+        <div class="col-md-4">
+            <input type="text" name="searchTerm" value="@searchTerm" class="form-control"
+                   placeholder="Search by Place, Purpose, or Employee" oninput="autoSubmit()" />
+        </div>
+        <div class="col-md-3">
+            <select name="sortOrder" class="form-select" onchange="autoSubmit()">
+                <option value="">-- Sort By --</option>
+                <option value="date_asc" selected="@(sortOrder == "date_asc" ? "selected" : null)">Date ↑</option>
+                <option value="date_desc" selected="@(sortOrder == "date_desc" ? "selected" : null)">Date ↓</option>
+                <option value="place_asc" selected="@(sortOrder == "place_asc" ? "selected" : null)">Place ↑</option>
+                <option value="place_desc" selected="@(sortOrder == "place_desc" ? "selected" : null)">Place ↓</option>
+            </select>
+        </div>
+    </form>
+
+    <!-- Training Table -->
+    <div class="table-responsive">
+        <table class="table table-bordered table-striped">
+            <thead class="table-dark">
+                <tr>
+                    <th>Organization</th>
+                    <th>Date</th>
+                    <th>Place</th>
+                    <th>Purpose</th>
+                    <th>Employees</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (ViewBag.Trainings != null && ViewBag.Trainings.Count > 0)
+                {
+                    foreach (var training in ViewBag.Trainings)
+                    {
+                        <tr>
+                            <td>@training.OrganizationNames</td>
+                            <td>@training.TrainingDate?.ToString("yyyy-MM-dd")</td>
+                            <td>@training.Place</td>
+                            <td>@training.Purpose</td>
+                            <td>
+                                @foreach (var te in training.TrainingEmployees)
+                                {
+                                    <span>@te.Employee?.EnployeeName</span>
+
+                                    <br />
+                                }
+                            </td>
+                            <td>
+                                <button class="btn btn-primary btn-sm" onclick="openEditModal(@training.TrainingId)">Edit</button>
+                                <form method="post" asp-action="DeleteTraining" asp-route-id="@training.TrainingId"
+                                      style="display:inline;" onsubmit="return confirm('Are you sure?')">
+                                    <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="6" class="text-center text-muted">No training records found.</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+
+<!-- Add Organization Modal -->
+<div class="modal fade" id="addOrgModal" tabindex="-1" aria-labelledby="addOrgModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="addOrgModalLabel">Add Organization</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" asp-action="AddOrganization">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Organization Name</label>
+                        <input type="text" class="form-control" asp-for="OrganisationName" name="OrganisationName" placeholder="Enter Orgnisation Name" required />
+                        <span asp-validation-for="OrganisationName" class="text-danger"></span>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary">Save</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Add Employee Modal -->
+<div class="modal fade" id="addEmpModal" tabindex="-1" aria-labelledby="addEmpModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="addEmpModalLabel">Add Employee</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" asp-action="AddEmployee">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label asp-for="EnployeeName" class="form-label">Employee Name</label>
+                        <input type="text" class="form-control" asp-for="EnployeeName" name="EnployeeName" placeholder="Enter Employee Name" required />
+                        <span asp-validation-for="EnployeeName" class="text-danger"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="EmployeeEmail" class="form-label">Employee Email</label>
+                        <input type="email" class="form-control" asp-for="EmployeeEmail" name="EmployeeEmail" placeholder="Enter Employee Email" required />
+                        <span asp-validation-for="EmployeeEmail" class="text-danger"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Organization</label>
+                        <select class="form-select" name="OrganizationId" required>
+                            @foreach (var org in ViewBag.Organizations as List<SelectListItem>)
+                            {
+                                <option value="@org.Value">@org.Text</option>
+                               
+                            }
+
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary">Save</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+
+
+
+<!-- Add Training Modal -->
+<div class="modal fade" id="addTrainingModal" tabindex="-1" aria-labelledby="addTrainingModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="addTrainingModalLabel">Add Training</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form asp-action="Create" method="post" id="addTrainingForm">
+                <div class="modal-body">
+                    <div class="mb-3 dropdown">
+                        <label class="form-label"><strong>Select Organizations</strong></label>
+                        <button type="button" class="form-control dropdown-toggle text-start" id="orgDropdownBtn" data-bs-toggle="dropdown" aria-expanded="false">
+                            Select Organizations
+                        </button>
+
+                        <ul class="dropdown-menu p-3" aria-labelledby="orgDropdownBtn" style="max-height: 200px; overflow-y: auto;">
+                            <li>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="selectAllOrg" required />
+                                    <label class="form-check-label" for="selectAllOrg">Select All</label>
+                                </div>
+                            </li>
+                            <hr />
+                            @foreach (var org in ViewBag.Organizations as List<SelectListItem>)
+                            {
+                                <li>
+                                    <div class="form-check">
+                                        <input class="form-check-input org-checkbox" type="checkbox" name="SelectedOrganizationIds" required value="@org.Value" id="org_@org.Value" data-org-name="@org.Text" />
+                                        <label class="form-check-label" for="org_@org.Value">@org.Text</label>
+                                    </div>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+
+
+                    <div class="mb-3">
+                        <label>Training Date:</label>
+                        <input asp-for="TrainingDate" type="date" class="form-control" min="@DateTime.Now.ToString("yyyy-MM-dd")" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label>Training Place:</label>
+                        <select asp-for="Place" class="form-select" required>
+                            <option value="">-- Select Training Room --</option>
+                            <option>Training Room 1</option>
+                            <option>Training Room 2</option>
+                            <option>Training Room 3</option>
+                            <option>Training Room 4</option>
+                            <option>Training Room 5</option>
+                           
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label>Purpose:</label>
+                        <input asp-for="Purpose" class="form-control" required placeholder="Enter Purpose" />
+                    </div>
+
+                    <div class="mb-3 dropdown">
+                        <label class="form-label"><strong>Select Employees</strong></label>
+                        <button class="form-control dropdown-toggle text-start" type="button" id="empDropdownBtn" data-bs-toggle="dropdown" aria-expanded="false">
+                            Select Employees
+                        </button>
+                        <ul class="dropdown-menu p-3" aria-labelledby="empDropdownBtn" style="max-height: 200px; overflow-y: auto;">
+                            <li>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="selectAllEmp" />
+                                    <label class="form-check-label" for="selectAllEmp">Select All</label>
+                                </div>
+                            </li>
+                            <hr />
+                            @foreach (var emp in ViewBag.Employees as List<SelectListItem>)
+                            {
+                                var empObj = ((IEnumerable<dynamic>)ViewBag.EmployeeDetails)
+                                .FirstOrDefault(x => x.EmployeeId.ToString() == emp.Value);
+                                var orgId = empObj?.OrganizationId ?? 0;
+
+                                <li class="emp-item" data-orgid="@orgId">
+                                    <div class="form-check">
+                                        <input class="form-check-input emp-checkbox" type="checkbox"
+                                               name="SelectedEmployeeIds"
+                                               value="@emp.Value"
+                                               id="emp_@emp.Value"
+                                               data-emp-name="@emp.Text" />
+                                        <label class="form-check-label" for="emp_@emp.Value">@emp.Text</label>
+                                    </div>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+
+
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary">Save</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+<!-- Edit Training Modal -->
+<div class="modal fade" id="editTrainingModal" tabindex="-1" aria-labelledby="editTrainingModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="editTrainingModalLabel">Edit Training</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="editTrainingForm" asp-action="EditTraining" method="post">
+                <input type="hidden" name="TrainingId" id="editTrainingId" />
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label"><strong>Selected Organizations</strong></label>
+                        <div class="input-group">
+                            <input type="text" id="edit_selectedOrgsInput" class="form-control" placeholder="Selected Organizations" />
+                            <button class="btn btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#edit_orgCollapse" aria-expanded="false" aria-controls="edit_orgCollapse">
+                                <span id="edit_orgToggleIcon">&#9660;</span>
+                            </button>
+                        </div>
+
+                        <div class="collapse mt-2" id="edit_orgCollapse">
+                            <ul class="list-unstyled px-2" style="max-height: 200px; overflow-y: auto;">
+                                <li>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="edit_selectAllOrg" />
+                                        <label class="form-check-label" for="edit_selectAllOrg">Select All</label>
+                                    </div>
+                                </li>
+                                <hr />
+                                @foreach (var org in ViewBag.Organizations as List<SelectListItem>)
+                                {
+                                    <li>
+                                        <div class="form-check">
+                                            <input class="form-check-input edit-org-checkbox" type="checkbox"
+                                                   name="SelectedOrganizationIds"
+                                                   value="@org.Value"
+                                                   id="edit_org_@org.Value"
+                                                   data-org-name="@org.Text" />
+                                            <label class="form-check-label" for="edit_org_@org.Value">@org.Text</label>
+                                        </div>
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label>Training Date:</label>
+                        <input type="date" name="TrainingDate" id="editTrainingDate" class="form-control" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label>Training Place:</label>
+                        <select asp-for="Place" name="Place" id="editTrainingPlace" class="form-select" required>
+                            <option value="">-- Select Training Room --</option>
+                            <option>Training Room 1</option>
+                            <option>Training Room 2</option>
+                            <option>Training Room 3</option>
+                            <option>Training Room 4</option>
+                            <option>Training Room 5</option>
+                            
+                        </select>
+                    </div>
+                   
+                    <div class="mb-3">
+                        <label>Purpose:</label>
+                        <input type="text" name="Purpose" id="editTrainingPurpose" class="form-control" placeholder="Enter Purpose" required />
+                    </div>
+
+                    <!-- Employees Selection -->
+                    <div class="mb-3">
+                        <label class="form-label"><strong>Selected Employees</strong></label>
+                        <div class="input-group">
+                            <input type="text" class="form-control"  placeholder="Selected Employees" id="selectedEmpsInput" />
+                            <button class="btn btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#empCollapse">
+                                &#9650;
+                            </button>
+                        </div>
+
+                        <div class="collapse mt-2" id="empCollapse">
+                            <ul class="list-unstyled px-2" style="max-height: 200px; overflow-y: auto;">
+                                <li>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="edit_selectAllEmp" />
+                                        <label class="form-check-label" for="edit_selectAllEmp">Select All</label>
+                                    </div>
+                                </li>
+                                <hr />
+                                @foreach (var emp in ViewBag.Employees as List<SelectListItem>)
+                                {
+                                    var empObj = ((IEnumerable<dynamic>)ViewBag.EmployeeDetails)
+                                    .FirstOrDefault(x => x.EmployeeId.ToString() == emp.Value);
+                                    var orgId = empObj?.OrganizationId ?? 0;
+
+                                    <li class="emp-item" data-orgid="@orgId">
+                                        <div class="form-check">
+                                            <input class="form-check-input edit-emp-checkbox" type="checkbox"
+                                                   name="SelectedEmployeeIds"
+                                                   value="@emp.Value"
+                                                   id="edit_emp_@emp.Value"
+                                                   data-emp-name="@emp.Text" />
+                                            <label class="form-check-label" for="edit_emp_@emp.Value">@emp.Text</label>
+                                        </div>
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+                    </div>
+
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary">Update</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+
+ 
+                     $(document).ready(function () {
+
+                         var duplicateError = '@TempData["DuplicateError"]';
+            var generalError = '@TempData["Error"]';
+
+            if (duplicateError) {
+                showToast(duplicateError, 'danger');
+            } else if (generalError) {
+                showToast(generalError, 'warning');
+            }
+            function showToast(message, type) {
+                var toastHtml = `
+                    <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1100;">
+                        <div class="toast align-items-center text-white bg-${type} border-0 show" role="alert">
+                            <div class="d-flex">
+                                <div class="toast-body">${message}</div>
+                                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+                            </div>
+                        </div>
+                    </div>`;
+
+                $('body').append(toastHtml);
+                setTimeout(() => {
+                    $('.toast').fadeOut(200, function () { $(this).remove(); });
+                }, 5000);
+            }
+            // ======== EMPLOYEE DROPDOWN EVENTS ========
+             $('#addEmpModal').on('shown.bs.modal', function () {
+            $.validator.unobtrusive.parse($(this));
+        });
+
+        $('#addOrgModal').on('shown.bs.modal', function () {
+            $.validator.unobtrusive.parse($(this));
+        });
+
+        $('[id^="editTrainingModal_"]').on('shown.bs.modal', function () {
+            $.validator.unobtrusive.parse($(this));
+        });
+            // Select All for Employee Dropdown
+            $('#selectAllEmp').on('change', function () {
+                $('.emp-checkbox:visible').prop('checked', this.checked);
+                updateEmpDropdownText();
+            });
+
+            // Individual Employee Checkbox Change
+            $(document).on('change', '.emp-checkbox', function () {
+                const allVisible = $('.emp-checkbox:visible').length;
+                const checkedVisible = $('.emp-checkbox:visible:checked').length;
+                $('#selectAllEmp').prop('checked', allVisible === checkedVisible);
+                updateEmpDropdownText();
+            });
+
+            // Update Employee Dropdown Button Text
+            function updateEmpDropdownText() {
+                const selectedEmps = $('.emp-checkbox:checked').map(function () {
+                    return $(this).data('emp-name');
+                }).get();
+
+                let buttonText = "Select Employees";
+                if (selectedEmps.length === 1) {
+                    buttonText = selectedEmps[0];
+                } else if (selectedEmps.length > 1) {
+                    buttonText = selectedEmps.join(', ');
+                    if (buttonText.length > 30) {
+                        buttonText = `${selectedEmps.length} selected`;
+                    }
+                }
+
+                $('#empDropdownBtn').text(buttonText);
+            }
+
+            // ======== ORGANIZATION DROPDOWN EVENTS ========
+
+            // Select All for Organization Dropdown
+            $('#selectAllOrg').on('change', function () {
+                $('.org-checkbox').prop('checked', this.checked);
+                updateOrgDropdownText();
+                 updateEditOrgInput();
+                filterEmployeesByOrganization();
+            });
+
+            // Individual Organization Checkbox Change
+            $('.org-checkbox').on('change', function () {
+                updateOrgDropdownText();
+                 updateEditOrgInput();
+                const allChecked = $('.org-checkbox').length === $('.org-checkbox:checked').length;
+                $('#selectAllOrg').prop('checked', allChecked);
+                filterEmployeesByOrganization();
+            });
+
+            // Update Organization Dropdown Button Text
+            function updateOrgDropdownText() {
+                const selectedOrgs = $('.org-checkbox:checked').map(function () {
+                    return $(this).data('org-name');
+                }).get();
+
+                let buttonText = "Select Organizations";
+                if (selectedOrgs.length === 1) {
+                    buttonText = selectedOrgs[0];
+                } else if (selectedOrgs.length > 1) {
+                    buttonText = selectedOrgs.join(', ');
+                    if (buttonText.length > 30) {
+                        buttonText = `${selectedOrgs.length} selected`;
+                    }
+                }
+
+                $('#orgDropdownBtn').text(buttonText);
+            }
+                    function updateEditOrgInput() {
+            const selectedOrgs = $('.org-checkbox:checked').map(function () {
+                return $(this).data('org-name');
+            }).get();
+
+            $('#selectedOrgsInput').val(selectedOrgs.join(', '));
+        }
+            // Filter Employees Based on Selected Orgs
+            function filterEmployeesByOrganization() {
+                const selectedOrgs = $('.org-checkbox:checked').map(function () {
+                    return $(this).val();
+                }).get();
+
+                $('.emp-item').hide().each(function () {
+                    const empOrgId = $(this).data('orgid').toString();
+                    if (selectedOrgs.includes(empOrgId)) {
+                        $(this).show();
+                    }
+                });
+
+                $('.emp-checkbox').prop('checked', false);
+                $('#selectAllEmp').prop('checked', false);
+                updateEmpDropdownText();
+            }
+
+            // ======== EMPLOYEE COLLAPSE UPDATE EVENTS ========
+                
+        $('#edit_selectAllOrg').on('change', function () {
+            $('.edit-org-checkbox:visible').prop('checked', this.checked);
+            updateEditOrgInput();
+        });
+
+        
+        $(document).on('change', '.edit-org-checkbox', function () {
+            const allVisible = $('.edit-org-checkbox:visible').length;
+            const checkedVisible = $('.edit-org-checkbox:visible:checked').length;
+            $('#edit_selectAllOrg').prop('checked', allVisible === checkedVisible);
+            updateEditOrgInput();
+        });
+
+       
+        function updateEditOrgInput() {
+            const selected = $('.edit-org-checkbox:checked').map(function () {
+                return $(this).data('org-name');
+            }).get();
+            $('#edit_selectedOrgsInput').val(selected.join(', '));
+        }
+
+
+
+            $('#edit_selectAllEmp').on('change', function () {
+                $('.edit-emp-checkbox:visible').prop('checked', this.checked);
+                updateEditEmpInput();
+            });
+
+            $(document).on('change', '.edit-emp-checkbox', function () {
+                const allVisible = $('.edit-emp-checkbox:visible').length;
+                const checkedVisible = $('.edit-emp-checkbox:visible:checked').length;
+                $('#edit_selectAllEmp').prop('checked', allVisible === checkedVisible);
+                updateEditEmpInput();
+            });
+
+            function updateEditEmpInput() {
+                const selected = $('.edit-emp-checkbox:checked').map(function () {
+                    return $(this).data('emp-name');
+                }).get();
+                $('#selectedEmpsInput').val(selected.join(', '));
+            }
+
+            // ======== COLLAPSE TOGGLE ICON ========
+
+            const orgCollapse = document.getElementById('orgCollapse');
+            const orgToggleIcon = document.getElementById('orgToggleIcon');
+
+            if (orgCollapse) {
+                orgCollapse.addEventListener('show.bs.collapse', () => {
+                    orgToggleIcon.innerHTML = '&#9650;';
+                });
+                orgCollapse.addEventListener('hide.bs.collapse', () => {
+                    orgToggleIcon.innerHTML = '&#9660;';
+                });
+            }
+
+            // ======== OPEN EDIT MODAL AND POPULATE DATA ========
+
+            window.openEditModal = function (trainingId) {
+                $.ajax({
+                    url: '/Training/GetTrainingById?id=' + trainingId,
+                    type: 'GET',
+                    success: function (data) {
+                        $('#editTrainingId').val(data.trainingId);
+                        $('#editTrainingDate').val(data.trainingDate);
+                        $('#editTrainingPlace').val(data.place);
+                        $('#editTrainingPurpose').val(data.purpose);
+
+                        $('.edit-emp-checkbox').prop('checked', false);
+                        $('.edit-org-checkbox').prop('checked', false);
+
+                        if (data.selectedEmployeeIds) {
+                            data.selectedEmployeeIds.forEach(id => {
+                                $('#edit_emp_' + id).prop('checked', true);
+                            });
+                        }
+
+                        if (data.selectedOrganizationIds) {
+                            data.selectedOrganizationIds.forEach(id => {
+                                $('#edit_org_' + id).prop('checked', true);
+                            });
+                        }
+
+                        const empNames = data.selectedEmployeeIds.map(id => $('#edit_emp_' + id).data('emp-name'));
+                        $('#selectedEmpsInput').val(empNames.join(', '));
+
+                        const orgNames = data.selectedOrganizationIds.map(id => $('#edit_org_' + id).data('org-name'));
+                        $('#edit_selectedOrgsInput').val(orgNames.join(', '));
+
+                        $('#editTrainingModal').modal('show');
+                    },
+                    error: function () {
+                        alert('Could not fetch training data.');
+                    }
+                });
+            };
+
+            // ======== RESET ADD FORM ON MODAL OPEN ========
+
+            const addTrainingBtn = document.querySelector('[data-bs-target="#addTrainingModal"]');
+            if (addTrainingBtn) {
+                addTrainingBtn.addEventListener("click", function () {
+                    document.getElementById("addTrainingForm").reset();
+                    $('#selectedOrgsInput').val("");
+                    $('#selectedEmpsInput').val("");
+                    $('#selectAllOrg').prop('checked', false);
+                    $('#selectAllEmp').prop('checked', false);
+                    $('#orgDropdownBtn').text("Select Organizations");
+                    $('#empDropdownBtn').text("Select Employees");
+                });
+            }
+
+            // ======== SEARCH DELAY SUBMIT ========
+
+            let typingTimer;
+            window.autoSubmit = function () {
+                clearTimeout(typingTimer);
+                typingTimer = setTimeout(() => {
+                    document.getElementById('searchSortForm').submit();
+                }, 500);
+            };
+        });
+
+    </script>
+}
